@@ -6,7 +6,41 @@ const cyan='#61fff9',gold='#ffce40', pink='#ff487a'
 const pads=[[0,425,420],[555,380,420],[1210,330,300],[1680,420,510],[2450,355,320],[2920,285,245],[3330,405,510],[4090,345,320],[4580,420,330],[5150,335,420],[5720,410,520]]
 const finish=6100,keys=new Set()
 let x,y,v,jumps,face,move,hp,inv,t,score,save,items,enemies,rings,state='title',best=0,audio,mute=false
-try{best=+localStorage.neonRabbitBest||0}catch{}
+let lang='zh',ready=false,failed=false
+try{
+ const stored=Number(localStorage.neonRabbitBest)
+ if(Number.isSafeInteger(stored)&&stored>=0)best=stored
+ if(localStorage.neonRabbitLang==='en')lang='en'
+}catch{}
+const tr=(zh,en)=>lang==='zh'?zh:en
+function translate(){
+ const name=tr('霓虹兔','Neon Rabbit'),cityName=tr('霓虹车城','Neon Car City')
+ document.documentElement.lang=tr('zh-CN','en')
+ document.title=name+' · '+cityName
+ $('header b').textContent=name
+ $('small').textContent='01　/　'+cityName
+ for(const id of ['zh','en'])$('#'+id).setAttribute('aria-pressed',String(id===lang))
+ $('#sound').textContent=mute?tr('声音关','Sound off'):tr('声音开','Sound on')
+ $('#restart').textContent=tr('重开','Restart')
+ $('#pause').textContent=state==='pause'?tr('继续','Resume'):tr('暂停','Pause')
+ $('#jump').textContent=tr('跳跃 ×2','Jump ×2')
+ $('footer').textContent=tr('← → 或 A D 移动　·　空格 / W / ↑ 跳跃，再按二段跳　·　P 暂停　·　R 重开',
+ '← → or A/D to move · Space / W / ↑ to jump, press again to double jump · P to pause · R to restart')
+ $('h1').textContent=({pause:tr('暂停','Paused'),lost:tr('能量耗尽','Game Over'),win:tr('通关成功','Level Complete')})[state]||name
+ $('#info').textContent=failed?tr('素材加载失败，请刷新','Game assets failed to load. Please refresh.'):
+ state==='title'?tr('收集水晶，踩掉机械怪，冲向终点光门','Collect crystals, stomp the bots and reach the finish gate!'):
+ [tr('得分 ','Score ')+score,tr('用时 ','Time ')+t.toFixed(1)+tr(' 秒',' s'),tr('最佳纪录 ','Best ')+best].join('　')
+ $('#go').disabled=!ready&&!failed
+ $('#go').textContent=failed?tr('刷新','Refresh'):!ready?tr('加载中…','Loading…'):
+ state==='title'?tr('开始游戏 ▶','Start Game ▶'):state==='pause'?tr('继续游戏','Resume'):tr('再来一次','Play Again')
+ if(ready)draw()
+}
+for(const id of ['zh','en'])$('#'+id).onclick=()=>{
+ lang=id
+ try{localStorage.neonRabbitLang=id}catch{}
+ translate()
+}
+for(const button of document.querySelectorAll('button'))button.addEventListener('click',()=>button.blur())
 function beep(freq){
  if(!audio||mute)return
  const o=audio.createOscillator(),g=audio.createGain()
@@ -26,32 +60,28 @@ function reset(){
   if(i<10)for(let j=0;j<4;j++)items.push({x:a+w-160+j*60,y:b-48-j*j*7})
   if([1,3,6,9].includes(i))enemies.push({x:a+w*.57,y:b,fly:false})
   if([2,4,7,8].includes(i))enemies.push({x:a+w*.6,y:b-145,fly:true})
-  if([1,3,6,10].includes(i))items.push({x:a+w-65,y:b-20,box:true})
+  if([1,3,6,10].includes(i))items.push({x:i===10?finish-105:a+w-65,y:b-20,box:true})
  })
 }
 reset()
 function screen(s){
  state=s;keys.clear()
  $('article').hidden=s==='play'
- $('#pause').textContent=s==='pause'?'继续':'暂停'
- if(s==='play')return
- const won=s==='win'
- if(won){best=Math.max(best,score);try{localStorage.neonRabbitBest=best}catch{}}
- $('h1').textContent=won?'通关成功':s==='pause'?'暂停':'能量耗尽'
- $('#info').textContent='得分 '+score+'　用时 '+t.toFixed(1)+' 秒　最高 '+best
- $('#go').textContent=s==='pause'?'继续游戏':'再来一次'
+ if(s==='win'){best=Math.max(best,score);try{localStorage.neonRabbitBest=best}catch{}}
+ translate()
 }
 function start(){
+ if(!ready)return
  if(!audio&&window.AudioContext)audio=new AudioContext()
  audio?.resume()
  if(state!=='pause')reset()
  screen('play');beep(450)
 }
 function pause(){if(state==='play')screen('pause');else if(state==='pause')start()}
-$('#go').onclick=start
+$('#go').onclick=()=>failed?location.reload():start()
 $('#pause').onclick=pause
 $('#restart').onclick=()=>{reset();start()}
-$('#sound').onclick=()=>{mute=!mute;$('#sound').textContent=mute?'声音 关':'声音 开';beep(600)}
+$('#sound').onclick=()=>{mute=!mute;translate();beep(600)}
 function jump(){
  if(state!=='play'||jumps>=2)return
  v=-610;jumps++;beep(320*jumps);rings.push({x,y,time:t,color:cyan})
@@ -133,7 +163,7 @@ function draw(){
  }
  c.shadowColor=cyan;c.shadowBlur=20
  rect(finish-40,270,80,140,'#46ffff66');rect(finish-43,270,6,140,cyan);rect(finish+37,270,6,140,cyan)
- text('FINISH',finish-40,260);c.shadowBlur=0
+ text(tr('终点','Finish'),finish-40,260);c.shadowBlur=0
  for(const o of items){
   if(o.got||o.x<cam-40||o.x>cam+1000)continue
   if(o.box){sprite(5,o.x,o.y+20,65);continue}
@@ -152,13 +182,14 @@ function draw(){
  sprite(v?2:move?1:0,x-face*10,y-(move&&!v?Math.abs(Math.sin(20*t))*5:0),v?72:move?80:62,face)
  c.restore()
  rect(20,16,920,52,'#070e32e8')
- text('♥'.repeat(hp),38,52,pink,31)
- text('◆ '+items.filter(o=>!o.box&&o.got).length+'/40',155,51,gold)
- text('宝箱 '+items.filter(o=>o.box&&o.got).length+'/4',295,51,gold)
- text('得分 '+score,430,51);text(t.toFixed(1)+' s',610,51)
- text('跳跃 '+'●'.repeat(2-jumps)+'○'.repeat(jumps),780,51,cyan)
+ text(tr('生命 ','Lives ')+'♥'.repeat(hp),30,50,pink,19)
+ text(tr('水晶 ','Crystals ')+items.filter(o=>!o.box&&o.got).length+'/40',173,50,gold,19)
+ text(tr('宝箱 ','Chests ')+items.filter(o=>o.box&&o.got).length+'/4',338,50,gold,19)
+ text(tr('得分 ','Score ')+score,480,50,'white',19)
+ text(tr('时间 ','Time ')+t.toFixed(1)+tr(' 秒',' s'),620,50,'white',19)
+ text(tr('跳跃 ','Jumps ')+'●'.repeat(2-jumps)+'○'.repeat(jumps),790,50,cyan,19)
  rect(20,68,920*x/finish,4,cyan)
- if(x<370&&state==='play'){rect(60,170,300,45,'#0c1334ed');text('空中再跳一次，跨过屋顶 →',75,200,cyan,20)}
+ if(x<370&&state==='play'){rect(60,170,375,45,'#0c1334ed');text(tr('空中再跳一次，跨过屋顶 →','Jump again in midair to cross →'),75,200,cyan,20)}
 }
 let last=0
 function loop(now){
@@ -166,4 +197,12 @@ function loop(now){
  while(dt>0&&state==='play'){step(Math.min(dt,1/120));dt-=1/120}
  draw();requestAnimationFrame(loop)
 }
-Promise.all([city.decode(),sheet.decode()]).then(()=>requestAnimationFrame(loop))
+translate()
+Promise.all([city.decode(),sheet.decode()]).then(()=>{
+ ready=true
+ translate()
+ requestAnimationFrame(loop)
+},()=>{
+ failed=true
+ translate()
+})

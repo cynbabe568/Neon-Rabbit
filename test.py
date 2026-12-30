@@ -34,7 +34,28 @@ with sync_playwright() as pw:
     session.send('Input.dispatchTouchEvent',dict(type='touchStart',touchPoints=[dict(x=box['x']+10,y=box['y']+10,id=0)]))
    else:p.keyboard.down('ArrowRight')
   session=p.context.new_cdp_session(p)
+  assert E("lang==='zh' && document.title==='霓虹兔 · 霓虹车城'")
+  tap('#en')
+  assert E("document.title==='Neon Rabbit · Neon Car City' && document.querySelector('h1').textContent==='Neon Rabbit'")
+  E("localStorage.neonRabbitBest='invalid'")
+  p.reload()
+  p.wait_for_function('ready',polling=50)
+  assert E("lang==='en' && best===0")
+  if not mobile:tap('#zh')
   run(1);tap('#go');run(1)
+  assert E("state==='play'")
+  tap('#zh' if mobile else '#en')
+  assert E("state==='play' && t>0")
+  tap('#en' if mobile else '#zh')
+  if not mobile:
+   for button in ['#sound','#restart','#pause','#pause']:
+    p.locator(button).focus()
+    tap(button)
+    assert E("document.activeElement.tagName!=='BUTTON'")
+    before=E('[state,mute]')
+    p.keyboard.press('Space')
+    assert E('[state,mute]')==before
+   tap('#restart')
   p.screenshot(path='../play%d.png'%w)
   tap('#sound');tap('#pause');assert E("state==='pause'")
   tap('#go');right();run(36);assert E('x>200&&score>0')
@@ -59,10 +80,20 @@ with sync_playwright() as pw:
     if(i%12===0)draw();for(let k=0;k<2;k++)step(.008)
     if(hp!==before[2])route.push(before)
    }
-   return [state,x,y,hp,score,route]
+   return [state,x,y,hp,score,route,items.filter(o=>o.box&&o.got).length]
   }"""))
   assert not errors,errors
-  assert E("state==='win'&&best>0")
+  assert E("state==='win'&&best>0&&items.filter(o=>o.box&&o.got).length===4")
   if mobile:session.send("Input.dispatchTouchEvent",dict(type="touchEnd",touchPoints=[]))
   tap('#go');assert E("state==='play'&&x===70")
   p.close()
+
+ for asset in ['city.png','sprites.png']:
+  p=b.new_page()
+  p.route('**/'+asset,lambda route:route.fulfill(body='invalid',content_type='image/png'))
+  p.goto(f'http://127.0.0.1:{server.server_port}/')
+  p.get_by_text('素材加载失败，请刷新').wait_for(timeout=3000)
+  p.click('#en')
+  assert 'failed to load' in p.inner_text('#info')
+  p.close()
+ print('Asset failure checks passed')
