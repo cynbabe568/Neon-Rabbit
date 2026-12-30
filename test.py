@@ -159,6 +159,43 @@ with sync_playwright() as pw:
    assert E('measure()')==baseline
    old=E('t');run(2);assert E('t')>old
    tap('#restart');run(1)
+   reduced=h-96
+   p.set_viewport_size(dict(width=w,height=reduced))
+   p.wait_for_function("h=>document.querySelector('nav').getBoundingClientRect().bottom<=h",arg=reduced,polling=25)
+   for sel in ['#left','#right','#jump']:
+    box=p.locator(sel).bounding_box()
+    print('reduced',w,reduced,sel,box)
+    assert 0<=box['y']<=reduced-box['height']
+    assert E('([x,y])=>document.elementFromPoint(x,y).id',center(sel))==sel[1:]
+    if sel=='#jump':
+     tap(sel);run(4);assert E('jumps===1 && y<425')
+    else:
+     start=E('x')
+     touch('touchStart',[finger(sel,0)]);run(4);touch('touchEnd',[])
+     assert E('x')<start if sel=='#left' else E('x')>start
+    assert E('measure()')==baseline
+   p.set_viewport_size(dict(width=w,height=h))
+   p.wait_for_function("h=>document.querySelector('nav').getBoundingClientRect().bottom>h-2",arg=h,polling=25)
+   tap('#restart');run(1)
+  def check_record(value):
+   assert E('Number(localStorage.neonRabbitBest)')==value
+   assert p.locator('#info').is_visible()
+   assert p.inner_text('#info').endswith(('High score ' if E("lang==='en'") else '最佳纪录 ')+str(value))
+  def reload_record(value):
+   p.reload()
+   p.wait_for_function('ready',polling=50)
+   assert E("state==='title' && score===0 && x===70 && t===0 && hp===1 && !items.some(o=>o.got)")
+   check_record(value)
+   tap('#go');run(1)
+  right();run(64);jump();run(85)
+  if mobile:session.send('Input.dispatchTouchEvent',dict(type='touchEnd',touchPoints=[]))
+  else:p.keyboard.up('ArrowRight')
+  assert E("state==='lost' && score>0")
+  record=E('score')
+  check_record(record)
+  tap('#zh' if mobile else '#en');check_record(record)
+  tap('#en' if mobile else '#zh');check_record(record)
+  reload_record(record)
   tap('#sound');tap('#pause');assert E("state==='pause'")
   tap('#go');right();run(36);assert E('x>200&&score>0')
   jump();run(14);jump();run(4);assert E('jumps===2')
@@ -167,6 +204,11 @@ with sync_playwright() as pw:
   assert p.inner_text('h1')==('Hit a Bot' if mobile else '撞到怪物')
   if not mobile:p.keyboard.up("ArrowRight")
   else:session.send("Input.dispatchTouchEvent",dict(type="touchEnd",touchPoints=[]))
+  lower=E('score')
+  assert 0<lower<record
+  check_record(record)
+  reload_record(record)
+  print(w,'losses',record,lower,'stored after reload',E('localStorage.neonRabbitBest'))
   tap('#restart');assert E('hp===1&&score===0')
   assert E('''()=>{const labels=[],original=c.fillText
    c.fillText=s=>labels.push(s);draw();c.fillText=original
@@ -206,6 +248,7 @@ with sync_playwright() as pw:
   assert not errors,errors
   assert E("state==='win'&&hp===1&&best===score&&score===100+items.reduce((n,o)=>n+(o.got?(o.box?100:10):0),0)+50*enemies.filter(m=>m.dead).length&&items.filter(o=>o.box&&o.got).length===4")
   if mobile:session.send("Input.dispatchTouchEvent",dict(type="touchEnd",touchPoints=[]))
+  check_record(E('score'))
   tap('#go');assert E("state==='play'&&x===70")
   p.close()
 

@@ -4,7 +4,7 @@
 
 Guide a mechanical rabbit across 11 rooftops in Neon Car City. Collect crystals, open all four chests, and land at the glowing finish gate on the last rooftop.
 
-The game starts in Chinese. Select **English** in the top bar to switch languages at any time without interrupting your run. Your browser remembers your language and best finishing score when local storage is available.
+The game starts in Chinese. Select **English** in the top bar to switch languages at any time without interrupting your run. Your browser remembers your language and highest score across wins and losses when local storage is available. Reloading starts a new game without restoring progress.
 
 ## How to play
 

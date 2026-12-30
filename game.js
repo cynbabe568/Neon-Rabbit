@@ -7,9 +7,15 @@ const pads=[[0,425,420],[555,380,420],[1210,330,300],[1680,420,510],[2450,355,32
 const finish=6100,keys=new Set()
 let x,y,v,jumps,face,move,hp,cause,t,score,items,enemies,rings,state='title',best=0,audio,mute=false
 let lang='zh',ready=false,failed=false
+function readBest(){
+ try{
+  const stored=Number(localStorage.neonRabbitBest)
+  if(Number.isSafeInteger(stored)&&stored>=0)return stored
+ }catch{}
+ return 0
+}
+best=readBest()
 try{
- const stored=Number(localStorage.neonRabbitBest)
- if(Number.isSafeInteger(stored)&&stored>=0)best=stored
  if(localStorage.neonRabbitLang==='en')lang='en'
 }catch{}
 const tr=(zh,en)=>lang==='zh'?zh:en
@@ -28,9 +34,10 @@ function translate(){
  $('footer').textContent=rule+'\n'+tr('← → 或 A D 移动　·　空格 / W / ↑ 跳跃，再按二段跳　·　P 暂停　·　R 重开',
  '← → or A/D to move · Space / W / ↑ to jump, press again to double jump · P to pause · R to restart')
  $('h1').textContent=({pause:tr('暂停','Paused'),lost:cause==='pit'?tr('掉进坑里','Fell into a Pit'):tr('撞到怪物','Hit a Bot'),win:tr('通关成功','Level Complete')})[state]||name
+ const record=tr('最佳纪录 ','High score ')+best
  $('#info').textContent=failed?tr('素材加载失败，请刷新','Game assets failed to load. Please refresh.'):
- state==='title'?rule+'\n'+tr('从上方踩怪可安全弹起。通关固定加 100 分。','Stomp bots from above to bounce safely. Finish for 100 bonus points.'):
- (state==='lost'?tr('挑战失败　','Game Over　'):'')+[tr('得分 ','Score ')+score,tr('用时 ','Time ')+t.toFixed(1)+tr(' 秒',' s'),tr('最佳纪录 ','Best ')+best].join('　')
+ state==='title'?rule+'\n'+tr('从上方踩怪可安全弹起。通关固定加 100 分。','Stomp bots from above to bounce safely. Finish for 100 bonus points.')+'\n'+record:
+ (state==='lost'?tr('挑战失败　','Game Over　'):'')+[tr('得分 ','Score ')+score,tr('用时 ','Time ')+t.toFixed(1)+tr(' 秒',' s'),record].join('　')
  $('#go').disabled=!ready&&!failed
  $('#go').textContent=failed?tr('刷新','Refresh'):!ready?tr('加载中…','Loading…'):
  state==='title'?tr('开始游戏 ▶','Start Game ▶'):state==='pause'?tr('继续游戏','Resume'):tr('再来一次','Play Again')
@@ -65,7 +72,10 @@ reset()
 function screen(s){
  state=s;keys.clear()
  $('article').hidden=s==='play'
- if(s==='win'){best=Math.max(best,score);try{localStorage.neonRabbitBest=best}catch{}}
+ if(s==='win'||s==='lost'){
+  best=Math.max(best,score,readBest())
+  try{localStorage.neonRabbitBest=best}catch{}
+ }
  translate()
 }
 function start(){
@@ -134,8 +144,19 @@ function layout(){
  c.canvas.height=viewHeight
  if(ready)draw()
 }
+// Move only the pad when browser chrome covers the bottom of the fixed shell.
+function positionPad(){
+ const viewport=window.visualViewport
+ const bottom=viewport?viewport.offsetTop+viewport.height:innerHeight
+ const lift=mobile.matches?Math.max(0,shell.getBoundingClientRect().bottom-bottom):0
+ $('nav').style.transform=lift?'translateY(-'+lift+'px)':''
+}
 layout()
+positionPad()
 addEventListener('resize',layout)
+addEventListener('resize',positionPad)
+window.visualViewport?.addEventListener('resize',positionPad)
+window.visualViewport?.addEventListener('scroll',positionPad)
 
 for(const id of ['left','right','jump']){
  const b=$('#'+id)
