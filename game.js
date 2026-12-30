@@ -5,7 +5,7 @@ sheet.src='sprites.png'
 const cyan='#61fff9',gold='#ffce40', pink='#ff487a'
 const pads=[[0,425,420],[555,380,420],[1210,330,300],[1680,420,510],[2450,355,320],[2920,285,245],[3330,405,510],[4090,345,320],[4580,420,330],[5150,335,420],[5720,410,520]]
 const finish=6100,keys=new Set()
-let x,y,v,jumps,face,move,hp,inv,t,score,save,items,enemies,rings,state='title',best=0,audio,mute=false
+let x,y,v,jumps,face,move,hp,cause,t,score,items,enemies,rings,state='title',best=0,audio,mute=false
 let lang='zh',ready=false,failed=false
 try{
  const stored=Number(localStorage.neonRabbitBest)
@@ -24,12 +24,13 @@ function translate(){
  $('#restart').textContent=tr('重开','Restart')
  $('#pause').textContent=state==='pause'?tr('继续','Resume'):tr('暂停','Pause')
  $('#jump').textContent=tr('跳跃 ×2','Jump ×2')
- $('footer').textContent=tr('← → 或 A D 移动　·　空格 / W / ↑ 跳跃，再按二段跳　·　P 暂停　·　R 重开',
+ const rule=tr('第一关只有一颗心，撞到怪物或掉进坑里立即失败。','Level 1 gives you one heart. Hit a bot or fall into a pit and it’s game over.')
+ $('footer').textContent=rule+'\n'+tr('← → 或 A D 移动　·　空格 / W / ↑ 跳跃，再按二段跳　·　P 暂停　·　R 重开',
  '← → or A/D to move · Space / W / ↑ to jump, press again to double jump · P to pause · R to restart')
- $('h1').textContent=({pause:tr('暂停','Paused'),lost:tr('能量耗尽','Game Over'),win:tr('通关成功','Level Complete')})[state]||name
+ $('h1').textContent=({pause:tr('暂停','Paused'),lost:cause==='pit'?tr('掉进坑里','Fell into a Pit'):tr('撞到怪物','Hit a Bot'),win:tr('通关成功','Level Complete')})[state]||name
  $('#info').textContent=failed?tr('素材加载失败，请刷新','Game assets failed to load. Please refresh.'):
- state==='title'?tr('收集水晶，踩掉机械怪，冲向终点光门','Collect crystals, stomp the bots and reach the finish gate!'):
- [tr('得分 ','Score ')+score,tr('用时 ','Time ')+t.toFixed(1)+tr(' 秒',' s'),tr('最佳纪录 ','Best ')+best].join('　')
+ state==='title'?rule+'\n'+tr('从上方踩怪可安全弹起。通关固定加 100 分。','Stomp bots from above to bounce safely. Finish for 100 bonus points.'):
+ (state==='lost'?tr('挑战失败　','Game Over　'):'')+[tr('得分 ','Score ')+score,tr('用时 ','Time ')+t.toFixed(1)+tr(' 秒',' s'),tr('最佳纪录 ','Best ')+best].join('　')
  $('#go').disabled=!ready&&!failed
  $('#go').textContent=failed?tr('刷新','Refresh'):!ready?tr('加载中…','Loading…'):
  state==='title'?tr('开始游戏 ▶','Start Game ▶'):state==='pause'?tr('继续游戏','Resume'):tr('再来一次','Play Again')
@@ -50,12 +51,9 @@ function beep(freq){
  g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.16)
  o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+.17)
 }
-function spawn(){
- x=pads[save][0]+70;y=pads[save][1];v=jumps=move=0;face=1
-}
 function reset(){
- t=save=inv=score=0;hp=3;items=[];rings=[];enemies=[]
- spawn()
+ x=pads[0][0]+70;y=pads[0][1];v=jumps=move=0;face=1
+ t=score=0;hp=1;cause=null;items=[];rings=[];enemies=[]
  pads.forEach(([a,b,w],i)=>{
   if(i<10)for(let j=0;j<4;j++)items.push({x:a+w-160+j*60,y:b-48-j*j*7})
   if([1,3,6,9].includes(i))enemies.push({x:a+w*.57,y:b,fly:false})
@@ -101,13 +99,14 @@ for(const id of ['left','right','jump']){
  b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);if(id==='jump')jump();else keys.add(id)}
  b.onlostpointercapture=b.onpointercancel=b.onpointerup=()=>keys.delete(id)
 }
-function hit(pit){
- hp--;beep(90);inv=1.6
- if(pit)spawn()
- if(!hp)screen('lost')
+function lose(reason){
+ hp=0
+ cause=reason
+ beep(90)
+ screen('lost')
 }
 function step(dt){
- t+=dt;inv-=dt
+ t+=dt
  move=Number(keys.has('right')||keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('left')||keys.has('KeyA')||keys.has('ArrowLeft'))
  face=move||face
  x=Math.min(6200,Math.max(18,x+move*315*dt))
@@ -115,11 +114,11 @@ function step(dt){
  v+=1620*dt;y+=v*dt
  pads.forEach(([a,b,w],i)=>{
   if(x>a-9&&x<a+w+9&&old<=b&&y>=b){
-   y=b;v=jumps=0;save=Math.max(save,i)
+   y=b;v=jumps=0
   }
  })
  if(!jumps&&v>105)jumps=1
- if(y>590)return hit(true)
+ if(y>540)return lose('pit')
  for(const o of items)if(!o.got&&Math.abs(x-o.x)<(o.box?39:28)&&Math.abs(y-29-o.y)<42){
   o.got=true;score+=o.box?100:10;beep(o.box?880:660);rings.push({...o,time:t,color:gold})
  }
@@ -128,9 +127,9 @@ function step(dt){
   if(m.dead||Math.abs(m.p-x)>32||y<m.q-42||y-54>m.q)continue
   if(v>0&&old<=m.q-30){
    score+=50;m.dead=true;v=-475;jumps=1;beep(230);rings.push({x,y,time:t,color:pink})
-  }else if(inv<=0){hit(false);if(!hp)return}
+  }else return lose('bot')
  }
- if(x>=finish&&y===410){score+=hp*100;beep(970);screen('win')}
+ if(x>=finish&&y===410){score+=100;beep(970);screen('win')}
 }
 function rect(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h)}
 function text(str,x,y,color='white',size=22){
@@ -178,11 +177,10 @@ function draw(){
   c.globalAlpha=1-(t-r.time)*3;c.strokeStyle=r.color;c.lineWidth=4;c.beginPath()
   c.ellipse(r.x,r.y,15+(t-r.time)*110,8,0,0,7);c.stroke()
  }
- c.globalAlpha=inv>0&&Math.sin(t*30)>0?.4:1
  sprite(v?2:move?1:0,x-face*10,y-(move&&!v?Math.abs(Math.sin(20*t))*5:0),v?72:move?80:62,face)
  c.restore()
  rect(20,16,920,52,'#070e32e8')
- text(tr('生命 ','Lives ')+'♥'.repeat(hp),30,50,pink,19)
+ text(tr('生命 ','Life ')+'♥'.repeat(hp),30,50,pink,19)
  text(tr('水晶 ','Crystals ')+items.filter(o=>!o.box&&o.got).length+'/40',173,50,gold,19)
  text(tr('宝箱 ','Chests ')+items.filter(o=>o.box&&o.got).length+'/4',338,50,gold,19)
  text(tr('得分 ','Score ')+score,480,50,'white',19)

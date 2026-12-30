@@ -31,6 +31,8 @@ nav button{font-size:21px;width:23%;height:100%}#jump{margin-left:auto;width:32%
 #langs [aria-pressed=true]{color:#071337;background:#61fff9}
 header{white-space:nowrap}
 #info{padding:0 12px}
+#info,footer{white-space:pre-line;text-align:center}
+footer{font-size:clamp(11px,1.45vw,14px)}
 @media(max-width:900px),(max-height:450px){
  header{gap:3px;font-size:clamp(10px,3vw,13px);letter-spacing:0}
  header b{letter-spacing:0}
@@ -44,7 +46,8 @@ header{white-space:nowrap}
 </style>
 <main><header><b>霓虹兔</b><div id="langs"><button id="zh">中文</button><button id="en">English</button></div><button id="sound">声音 开</button><button id="restart">重开</button><button id="pause">暂停</button></header>
 <section><canvas width="960" height="540"></canvas>
-<article><small>01　/　霓虹车城</small><h1>霓虹兔</h1><div id="info">收集水晶，踩掉机械怪，冲向终点光门</div><button id="go">开始游戏　▶</button></article></section>
-<footer>← → 或 A D 移动　 ·　空格 / W / ↑ 跳跃，空中再按二段跳　 ·　P 暂停　 ·　R 重开</footer>
+<article><small>01　/　霓虹车城</small><h1>霓虹兔</h1><div id="info">第一关只有一颗心，撞到怪物或掉进坑里立即失败。</div><button id="go">开始游戏　▶</button></article></section>
+<footer>第一关只有一颗心，撞到怪物或掉进坑里立即失败。
+← → 或 A D 移动　 ·　空格 / W / ↑ 跳跃，空中再按二段跳　 ·　P 暂停　 ·　R 重开</footer>
 <nav><button id="left">◀</button><button id="right">▶</button><button id="jump">跳跃 ×2</button></nav></main>
 <script src="game.js"></script></html>
