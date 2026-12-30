@@ -7,9 +7,15 @@ const pads=[[0,425,420],[555,380,420],[1210,330,300],[1680,420,510],[2450,355,32
 const finish=6100,keys=new Set()
 let x,y,v,jumps,face,move,hp,cause,t,score,items,enemies,rings,state='title',best=0,audio,mute=false
 let lang='zh',ready=false,failed=false
+function readBest(){
+ try{
+  const stored=Number(localStorage.neonRabbitBest)
+  if(Number.isSafeInteger(stored)&&stored>=0)return stored
+ }catch{}
+ return 0
+}
+best=readBest()
 try{
- const stored=Number(localStorage.neonRabbitBest)
- if(Number.isSafeInteger(stored)&&stored>=0)best=stored
  if(localStorage.neonRabbitLang==='en')lang='en'
 }catch{}
 const tr=(zh,en)=>lang==='zh'?zh:en
@@ -28,9 +34,10 @@ function translate(){
  $('footer').textContent=rule+'\n'+tr('← → 或 A D 移动　·　空格 / W / ↑ 跳跃，再按二段跳　·　P 暂停　·　R 重开',
  '← → or A/D to move · Space / W / ↑ to jump, press again to double jump · P to pause · R to restart')
  $('h1').textContent=({pause:tr('暂停','Paused'),lost:cause==='pit'?tr('掉进坑里','Fell into a Pit'):tr('撞到怪物','Hit a Bot'),win:tr('通关成功','Level Complete')})[state]||name
+ const record=tr('最佳纪录 ','High score ')+best
  $('#info').textContent=failed?tr('素材加载失败，请刷新','Game assets failed to load. Please refresh.'):
- state==='title'?rule+'\n'+tr('从上方踩怪可安全弹起。通关固定加 100 分。','Stomp bots from above to bounce safely. Finish for 100 bonus points.'):
- (state==='lost'?tr('挑战失败　','Game Over　'):'')+[tr('得分 ','Score ')+score,tr('用时 ','Time ')+t.toFixed(1)+tr(' 秒',' s'),tr('最佳纪录 ','Best ')+best].join('　')
+ state==='title'?rule+'\n'+tr('从上方踩怪可安全弹起。通关固定加 100 分。','Stomp bots from above to bounce safely. Finish for 100 bonus points.')+'\n'+record:
+ (state==='lost'?tr('挑战失败　','Game Over　'):'')+[tr('得分 ','Score ')+score,tr('用时 ','Time ')+t.toFixed(1)+tr(' 秒',' s'),record].join('　')
  $('#go').disabled=!ready&&!failed
  $('#go').textContent=failed?tr('刷新','Refresh'):!ready?tr('加载中…','Loading…'):
  state==='title'?tr('开始游戏 ▶','Start Game ▶'):state==='pause'?tr('继续游戏','Resume'):tr('再来一次','Play Again')
@@ -65,7 +72,10 @@ reset()
 function screen(s){
  state=s;keys.clear()
  $('article').hidden=s==='play'
- if(s==='win'){best=Math.max(best,score);try{localStorage.neonRabbitBest=best}catch{}}
+ if(s==='win'||s==='lost'){
+  best=Math.max(best,score,readBest())
+  try{localStorage.neonRabbitBest=best}catch{}
+ }
  translate()
 }
 function start(){
@@ -94,6 +104,60 @@ onkeydown=e=>{
 }
 onkeyup=e=>keys.delete(e.code)
 onblur=()=>{if(state==='play')pause()}
+// Only the movement pad uses pointerdown. Preserve native clicks on menu buttons.
+const shell=$('main')
+for(const type of ['touchstart','touchend','dblclick','contextmenu']){
+ $('nav').addEventListener(type,e=>e.preventDefault(),{passive:false})
+}
+for(const type of ['gesturestart','gesturechange','gestureend']){
+ document.addEventListener(type,e=>e.preventDefault(),{passive:false})
+}
+
+// Snapshot the small viewport once per width. Browser chrome changes height alone.
+const mobile=matchMedia('(pointer:coarse),(max-width:760px)')
+const mobileSizes=new Map()
+let layoutWidth,portrait=false,viewWidth=960,viewHeight=540
+function layout(){
+ const width=innerWidth
+ if(width===layoutWidth)return
+ layoutWidth=width
+ shell.style.height=''
+ shell.style.paddingBlock=''
+ shell.style.removeProperty('--height')
+ portrait=mobile.matches && width<innerHeight
+ shell.classList.toggle('upright',portrait)
+ if(mobile.matches){
+  if(!mobileSizes.has(width)){
+   const style=getComputedStyle(shell)
+   mobileSizes.set(width,{height:style.height,padding:style.paddingTop+' '+style.paddingBottom})
+  }
+  const size=mobileSizes.get(width)
+  shell.style.height=size.height
+  shell.style.paddingBlock=size.padding
+  shell.style.setProperty('--height',shell.style.height)
+ }
+ const area=$('section').getBoundingClientRect()
+ // Keep at least 540 world units vertically and a full double jump ahead.
+ viewWidth=portrait?Math.max(500,Math.round(540*area.width/area.height)):960
+ viewHeight=portrait?Math.round(viewWidth*area.height/area.width):540
+ c.canvas.width=viewWidth
+ c.canvas.height=viewHeight
+ if(ready)draw()
+}
+// Move only the pad when browser chrome covers the bottom of the fixed shell.
+function positionPad(){
+ const viewport=window.visualViewport
+ const bottom=viewport?viewport.offsetTop+viewport.height:innerHeight
+ const lift=mobile.matches?Math.max(0,shell.getBoundingClientRect().bottom-bottom):0
+ $('nav').style.transform=lift?'translateY(-'+lift+'px)':''
+}
+layout()
+positionPad()
+addEventListener('resize',layout)
+addEventListener('resize',positionPad)
+window.visualViewport?.addEventListener('resize',positionPad)
+window.visualViewport?.addEventListener('scroll',positionPad)
+
 for(const id of ['left','right','jump']){
  const b=$('#'+id)
  b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);if(id==='jump')jump();else keys.add(id)}
@@ -142,10 +206,11 @@ function sprite(i,x,y,w,dir=1){
  c.drawImage(sheet,...f,-w/2,-h,w,h);c.restore()
 }
 function draw(){
- const cam=Math.max(0,Math.min(5280,x-270))
- c.drawImage(city,-cam*.068,0,1320,540)
- rect(0,0,960,540,'#0b064a44')
- c.save();c.translate(-cam,0)
+ const cam=Math.max(portrait?-32:0,Math.min(6240-viewWidth,x-(portrait?105:270)))
+ const offset=portrait?(viewHeight-540)*.63:0
+ c.drawImage(city,-Math.max(0,cam)*.068,0,1320*viewHeight/540,viewHeight)
+ rect(0,0,viewWidth,viewHeight,'#0b064a44')
+ c.save();c.translate(-cam,offset)
  for(const [a,b,w] of pads){
   if(a+w<cam||a>cam+960)continue
   rect(a+18,b, w-36,300,'#0b1027')
@@ -179,15 +244,23 @@ function draw(){
  }
  sprite(v?2:move?1:0,x-face*10,y-(move&&!v?Math.abs(Math.sin(20*t))*5:0),v?72:move?80:62,face)
  c.restore()
- rect(20,16,920,52,'#070e32e8')
- text(tr('生命 ','Life ')+'♥'.repeat(hp),30,50,pink,19)
- text(tr('水晶 ','Crystals ')+items.filter(o=>!o.box&&o.got).length+'/40',173,50,gold,19)
- text(tr('宝箱 ','Chests ')+items.filter(o=>o.box&&o.got).length+'/4',338,50,gold,19)
- text(tr('得分 ','Score ')+score,480,50,'white',19)
- text(tr('时间 ','Time ')+t.toFixed(1)+tr(' 秒',' s'),620,50,'white',19)
- text(tr('跳跃 ','Jumps ')+'●'.repeat(2-jumps)+'○'.repeat(jumps),790,50,cyan,19)
- rect(20,68,920*x/finish,4,cyan)
- if(x<370&&state==='play'){rect(60,170,375,45,'#0c1334ed');text(tr('空中再跳一次，跨过屋顶 →','Jump again in midair to cross →'),75,200,cyan,20)}
+ if(portrait){
+  rect(10,12,viewWidth-20,86,'#070e32e8')
+  rect(10,98,(viewWidth-20)*x/finish,4,cyan)
+ }
+ function label(str,col,row,desktopX,color){
+  if(portrait)text(str,24+col*(viewWidth-20)/3,46+row*36,color,18)
+  else text(str,desktopX,50,color,19)
+ }
+ if(!portrait)rect(20,16,920,52,'#070e32e8')
+ label(tr('生命 ','Life ')+'♥'.repeat(hp),0,0,30,pink)
+ label(tr('水晶 ','Crystals ')+items.filter(o=>!o.box&&o.got).length+'/40',1,0,173,gold)
+ label(tr('宝箱 ','Chests ')+items.filter(o=>o.box&&o.got).length+'/4',2,0,338,gold)
+ label(tr('得分 ','Score ')+score,0,1,480,'white')
+ label(tr('时间 ','Time ')+t.toFixed(1)+tr(' 秒',' s'),1,1,620,'white')
+ label(tr('跳跃 ','Jumps ')+'●'.repeat(2-jumps)+'○'.repeat(jumps),2,1,790,cyan)
+ if(!portrait)rect(20,68,920*x/finish,4,cyan)
+ if(x<370&&state==='play'&&(!portrait||offset>100)){rect(60,170,375,45,'#0c1334ed');text(tr('空中再跳一次，跨过屋顶 →','Jump again in midair to cross →'),75,200,cyan,20)}
 }
 let last=0
 function loop(now){
