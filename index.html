@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="data:,">
+<title>Neon Rabbit · 霓虹车城</title>
+<style>
+*{box-sizing:border-box;touch-action:none;user-select:none}
+body{margin:0;height:100dvh;background:radial-gradient(ellipse at center,#282047,#07091a);display:grid;place-items:center;color:white;font:bold 16px system-ui}
+main{width:min(100%,1300px,calc((100dvh - 100px)*1.77778))}
+header,footer,nav{display:flex;align-items:center;gap:1em}
+header{height:50px;color:#67fff6;font:italic 900 clamp(13px,2vw,20px) Arial}
+header b{margin-right:auto;letter-spacing:1px}
+button{font:inherit;color:white;background:#17214a;border:1px solid #646ba0;border-radius:10px;padding:8px 14px;cursor:pointer}
+button:active,button:hover{background:#474392}
+section{position:relative;overflow:hidden;border-radius:14px;box-shadow:0 0 40px #44147780}
+canvas{display:block;width:100%}
+article{position:absolute;inset:0;display:grid;justify-items:center;align-content:center;background:linear-gradient(#07091a66,#0d0839bb);text-align:center;font-size:clamp(12px,1.6vw,21px)}
+[hidden]{display:none}
+h1{font:italic 1000 min(8vw,12vh) Arial;margin:.12em;color:white;text-shadow:3px 4px #cc288c,0 0 22px #3bf}
+small{letter-spacing:.26em;color:#75fff9}
+#go{background:#57fff1;color:#081034;padding:.65em 2.3em;border:0;box-shadow:0 4px #078ba2;margin-top:1em}
+footer{justify-content:center;height:48px;font-size:14px;color:#bbbee6}
+nav{display:none}
+@media(pointer:coarse),(max-width:760px){
+main{width:min(100%,calc((100dvh - 112px)*1.77778))}
+footer{display:none}header{height:44px;gap:5px;padding:0 4px}
+button{padding:7px 9px}nav{display:flex;height:68px;padding:4px}
+nav button{font-size:21px;width:23%;height:100%}#jump{margin-left:auto;width:32%;background:#952872}
+}
+</style>
+<main><header><b>NEON RABBIT</b><button id="sound">声音 开</button><button id="restart">重开</button><button id="pause">暂停</button></header>
+<section><canvas width="960" height="540"></canvas>
+<article><small>01　/　霓虹车城</small><h1>NEON RABBIT</h1><div id="info">收集水晶，踩掉机械怪，冲向终点光门</div><button id="go">开始游戏　▶</button></article></section>
+<footer>← → 或 A D 移动　 ·　空格 / W / ↑ 跳跃，空中再按二段跳　 ·　P 暂停　 ·　R 重开</footer>
+<nav><button id="left">◀</button><button id="right">▶</button><button id="jump">跳跃 ×2</button></nav></main>
+<script src="game.js"></script></html>
