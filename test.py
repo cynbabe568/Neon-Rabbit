@@ -42,7 +42,6 @@ with sync_playwright() as pw:
   p.wait_for_function('ready',polling=50)
   assert E("lang==='en' && best===0")
   if not mobile:tap('#zh')
-  assert E("getComputedStyle(document.querySelector('.rotate-hint')).display==='block'")==(w<h)
   run(1);tap('#go');run(1)
   assert E("state==='play'")
   tap('#zh' if mobile else '#en')
@@ -61,21 +60,18 @@ with sync_playwright() as pw:
   boxes={sel:p.locator(sel).bounding_box() for sel in
          ['main','canvas','#left','#right','#jump','#pause','#restart','#zh','#en','#sound']}
   print(w,boxes)
-  if w<h:
+  if mobile:
    assert boxes['main']==dict(x=0,y=0,width=w,height=h)
    canvas=boxes['canvas']
-   assert canvas['height']>=660 and abs(canvas['width']-w)<1
-   assert abs(canvas['height']-canvas['width']*16/9)<1
-   assert abs(canvas['y']*2+canvas['height']-h)<1
-   for sel in ['#left','#right','#jump']:
-    button=boxes[sel]
-    assert button['x']<16 and button['y']>=canvas['y']
-    assert button['y']+button['height']<=canvas['y']+canvas['height']
-   assert center('#left')[1]<center('#right')[1]<h/2<center('#jump')[1]
+   if w<h:
+    assert canvas['height']>=600 and canvas['width']==w
+    assert boxes['#jump']['y']>=canvas['y']+canvas['height']
+   else:
+    assert canvas['width']>=690 and abs(canvas['height']-h)<1
+   assert center('#left')[0]<center('#right')[0]<w/2<center('#jump')[0]
    assert E("lang==='en'")
    tap('#zh');assert E("lang==='zh'")
    tap('#en');assert E("lang==='en'")
-   assert not p.locator('.rotate-hint').is_visible()
    for sel,box in boxes.items():
     assert 0<=box['x']<=w-box['width'] and 0<=box['y']<=h-box['height']
     if sel.startswith('#'):
@@ -94,6 +90,75 @@ with sync_playwright() as pw:
    print('jump',start,E('y'))
    assert E('jumps===1') and E('y')<start
    tap('#restart');assert E('x===70 && jumps===0');run(1)
+   # Record layout at every touch boundary, simulated frame and resize.
+   E("""()=>{
+    window.samples=[]
+    window.measure=()=>[...['main','canvas'].flatMap(sel=>{
+     const {x,y,width,height}=document.querySelector(sel).getBoundingClientRect()
+     return [x,y,width,height]
+    }),visualViewport.scale,scrollX,scrollY]
+    window.sample=()=>samples.push(measure())
+    window.defaults=[]
+    addEventListener('resize',sample)
+    visualViewport.addEventListener('resize',sample)
+    for(const type of ['touchstart','touchend'])document.addEventListener(type,e=>{
+     defaults.push(e.defaultPrevented);sample()
+    })
+    window.tick=n=>{for(let i=0;i<n;i++){frame(last+16);sample()}}
+    sample()
+   }""")
+   baseline=E('measure()')
+   assert baseline[-3:]==[1,0,0]
+   def stable(stage):
+    assert E('base=>samples.every(row=>row.every((n,i)=>n===base[i]))',baseline)
+    assert E('measure()')==baseline
+    print(w,stage,E('samples.length'),E('measure()'))
+   stable('before')
+   for sel in ['#left','#right']:
+    for _ in range(6):tap(sel)
+   for pair in range(12):
+    tap('#jump');E('tick(8)')
+    tap('#jump');E('tick(2)')
+    if pair==0:assert E('jumps===2')
+    stable('jump pair '+str(pair+1))
+   assert E('defaults.length===72 && defaults.every(Boolean)')
+   E('tick(60)')
+   assert E("state==='play' && jumps===0")
+   stable('after repeated jumps')
+   # Hold right without releasing while the second finger jumps.
+   def finger(sel,id):
+    cx,cy=center(sel)
+    return dict(x=cx,y=cy,id=id)
+   hold=finger('#right',0)
+   def touch(kind,points):
+    session.send('Input.dispatchTouchEvent',dict(type=kind,touchPoints=points))
+   touch('touchStart',[hold])
+   p.wait_for_timeout(850)  # Keep the contact down past the long-press threshold.
+   E('tick(40)')
+   for height in [h+60,h,h-40,h]:
+    p.set_viewport_size(dict(width=w,height=height))
+    p.wait_for_function('h=>visualViewport.height===h',arg=height,polling=25)
+    E('tick(6)')
+    stable('held at height '+str(height))
+   assert E('380<x && x<420')
+   touch('touchStart',[hold,finger('#jump',1)])
+   E('tick(47)')
+   touch('touchEnd',[])
+   stable('after crossing')
+   print('landing',E('[state,x,y,score,t]'))
+   assert E("state==='play' && x>555 && y===380 && score>0")
+   snapshot="JSON.stringify([state,x,y,v,jumps,hp,score,t,items,enemies])"
+   saved=E(snapshot)
+   for width,height in [(h,w),(w,h)]:
+    p.set_viewport_size(dict(width=width,height=height))
+    p.wait_for_function('w=>layoutWidth===w',arg=width,polling=25)
+    assert E(snapshot)==saved
+    size=E('measure()');print('switch',size)
+    assert size[:4]==[0,0,width,height] and size[-3:]==[1,0,0]
+    assert (size[6]>=690 and size[7]>389) if width>height else (size[6]==390 and size[7]>=600)
+   assert E('measure()')==baseline
+   old=E('t');run(2);assert E('t')>old
+   tap('#restart');run(1)
   tap('#sound');tap('#pause');assert E("state==='pause'")
   tap('#go');right();run(36);assert E('x>200&&score>0')
   jump();run(14);jump();run(4);assert E('jumps===2')

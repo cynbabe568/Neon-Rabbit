@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <link rel="icon" href="data:,">
 <title>霓虹兔 · 霓虹车城</title>
 <style>
@@ -43,19 +43,13 @@ footer{font-size:clamp(11px,1.45vw,14px)}
  header b{width:100%;text-align:center;font-size:16px}
 }
 @media(max-height:360px){header{font-size:10px;flex-wrap:nowrap;height:44px}header b{width:auto;font-size:11px}}
-.rotate-hint{display:none}
-@media(max-width:600px) and (orientation:portrait){
+@media(pointer:coarse),(max-width:760px){
  html,body{overflow:hidden;overscroll-behavior:none}
- /* Move the rotated top-left corner to the right edge of the viewport. */
  main{
-  position:fixed;inset:0 auto auto 0;width:100vh;height:100vw;
-  width:100dvh;height:100dvw;transform-origin:top left;
-  transform:translateX(100vw) rotate(90deg);
-  transform:translateX(100dvw) rotate(90deg);
-  display:grid;place-content:center;grid-template-columns:min(100%,calc(100vw * 16/9));
-  grid-template-columns:min(100%,calc(100dvw * 16/9));
+  position:fixed;top:0;left:0;width:100%;height:100vh;height:100svh;
+  -webkit-touch-callout:none;display:grid;place-content:center;
+  grid-template-columns:min(100%,calc(var(--height,100vh)*16/9));
  }
- /* Share the canvas grid cell so controls never reduce its available height. */
  section,header,nav{grid-area:1/1}
  section{border-radius:0}
  header,nav{z-index:1;pointer-events:none;padding-inline:8px}
@@ -63,18 +57,23 @@ footer{font-size:clamp(11px,1.45vw,14px)}
  header{align-self:start;justify-content:flex-end;flex-wrap:nowrap;margin-top:7%;height:40px;font-size:12px}
  header b{display:none}
  header button,#langs button{min-width:40px;height:40px;padding:4px 6px;background-color:#101936bf}
- nav{align-self:end;height:clamp(54px,16vw,72px);gap:10px;padding-bottom:8px}
- nav button{width:min(19%,84px);background:#17214aa6;border-color:#ffffff80}
- #jump{width:min(30%,118px);background:#952872aa}
+ nav{align-self:end;height:62px;gap:10px;padding-bottom:8px}
+ nav button{width:min(21%,84px);background:#17214aa6;border-color:#ffffff80}
+ #jump{width:min(32%,118px);background:#952872aa}
  nav button:active,#jump:active{background:#474392}
- article{font-size:clamp(11px,3.4vw,16px)}
- h1{font-size:min(10vw,7vh)}
- .rotate-hint{
-  display:block;position:fixed;top:6%;left:50%;transform:translate(-50%,-50%);
-  padding:10px 16px;border-radius:12px;background:#080c27ed;color:#75fff9;
-  white-space:nowrap;text-align:center;pointer-events:none;
+ main.upright{
+  grid-template-columns:100%;grid-template-rows:auto minmax(0,1fr) auto;
+  padding-block:env(safe-area-inset-top) env(safe-area-inset-bottom);
  }
- body:has(article[hidden]) .rotate-hint{display:none}
+ .upright :is(header,section,nav){grid-area:auto}
+ .upright header{height:54px;margin:0;justify-content:center;gap:4px}
+ .upright section{min-height:0}
+ .upright canvas{height:100%}
+ .upright nav{height:108px;padding:10px 12px 16px}
+ .upright nav button{border-radius:18px;background:#253061;width:23%}
+ .upright #jump{background:#952872}
+ .upright article{font-size:15px}
+ .upright h1{font-size:10vw}
 }
 </style>
 <main><header><b>霓虹兔</b><div id="langs"><button id="zh">中文</button><button id="en">English</button></div><button id="sound">声音 开</button><button id="restart">重开</button><button id="pause">暂停</button></header>
@@ -83,5 +82,4 @@ footer{font-size:clamp(11px,1.45vw,14px)}
 <footer>第一关只有一颗心，撞到怪物或掉进坑里立即失败。
 ← → 或 A D 移动　 ·　空格 / W / ↑ 跳跃，空中再按二段跳　 ·　P 暂停　 ·　R 重开</footer>
 <nav><button id="left">◀</button><button id="right">▶</button><button id="jump">跳跃 ×2</button></nav></main>
-<div class="rotate-hint">请向左横转手机<br>Turn your phone sideways ↶</div>
 <script src="game.js"></script></html>

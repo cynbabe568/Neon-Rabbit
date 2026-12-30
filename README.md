@@ -18,7 +18,7 @@ The game starts in Chinese. Select **English** in the top bar to switch language
 | Pause or resume | P or Esc | Tap Pause or Resume |
 | Restart | R | Tap Restart |
 
-On a phone, rotate to landscape and hold a direction while tapping Jump. For wide gaps, take off near the edge and jump again near the top of your first jump.
+On a phone, play upright or sideways. Hold a direction while tapping Jump. For wide gaps, take off near the edge and jump again near the top of your first jump.
 
 ## Scoring
 
@@ -48,4 +48,4 @@ python3 -m pip install playwright
 python3 test.py
 ```
 
-The test suite starts its own local server and checks desktop and simulated touch controls, language switching, single-heart failures, safe stomps, four-chest finishes, and asset loading errors.
+The test suite starts its own local server and checks desktop and simulated touch controls, rapid jumps, viewport stability, mid-run rotation, language switching, single-heart failures, safe stomps, four-chest finishes, and asset loading errors.

@@ -94,6 +94,49 @@ onkeydown=e=>{
 }
 onkeyup=e=>keys.delete(e.code)
 onblur=()=>{if(state==='play')pause()}
+// Only the movement pad uses pointerdown. Preserve native clicks on menu buttons.
+const shell=$('main')
+for(const type of ['touchstart','touchend','dblclick','contextmenu']){
+ $('nav').addEventListener(type,e=>e.preventDefault(),{passive:false})
+}
+for(const type of ['gesturestart','gesturechange','gestureend']){
+ document.addEventListener(type,e=>e.preventDefault(),{passive:false})
+}
+
+// Snapshot the small viewport once per width. Browser chrome changes height alone.
+const mobile=matchMedia('(pointer:coarse),(max-width:760px)')
+const mobileSizes=new Map()
+let layoutWidth,portrait=false,viewWidth=960,viewHeight=540
+function layout(){
+ const width=innerWidth
+ if(width===layoutWidth)return
+ layoutWidth=width
+ shell.style.height=''
+ shell.style.paddingBlock=''
+ shell.style.removeProperty('--height')
+ portrait=mobile.matches && width<innerHeight
+ shell.classList.toggle('upright',portrait)
+ if(mobile.matches){
+  if(!mobileSizes.has(width)){
+   const style=getComputedStyle(shell)
+   mobileSizes.set(width,{height:style.height,padding:style.paddingTop+' '+style.paddingBottom})
+  }
+  const size=mobileSizes.get(width)
+  shell.style.height=size.height
+  shell.style.paddingBlock=size.padding
+  shell.style.setProperty('--height',shell.style.height)
+ }
+ const area=$('section').getBoundingClientRect()
+ // Keep at least 540 world units vertically and a full double jump ahead.
+ viewWidth=portrait?Math.max(500,Math.round(540*area.width/area.height)):960
+ viewHeight=portrait?Math.round(viewWidth*area.height/area.width):540
+ c.canvas.width=viewWidth
+ c.canvas.height=viewHeight
+ if(ready)draw()
+}
+layout()
+addEventListener('resize',layout)
+
 for(const id of ['left','right','jump']){
  const b=$('#'+id)
  b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);if(id==='jump')jump();else keys.add(id)}
@@ -142,10 +185,11 @@ function sprite(i,x,y,w,dir=1){
  c.drawImage(sheet,...f,-w/2,-h,w,h);c.restore()
 }
 function draw(){
- const cam=Math.max(0,Math.min(5280,x-270))
- c.drawImage(city,-cam*.068,0,1320,540)
- rect(0,0,960,540,'#0b064a44')
- c.save();c.translate(-cam,0)
+ const cam=Math.max(portrait?-32:0,Math.min(6240-viewWidth,x-(portrait?105:270)))
+ const offset=portrait?(viewHeight-540)*.63:0
+ c.drawImage(city,-Math.max(0,cam)*.068,0,1320*viewHeight/540,viewHeight)
+ rect(0,0,viewWidth,viewHeight,'#0b064a44')
+ c.save();c.translate(-cam,offset)
  for(const [a,b,w] of pads){
   if(a+w<cam||a>cam+960)continue
   rect(a+18,b, w-36,300,'#0b1027')
@@ -179,15 +223,23 @@ function draw(){
  }
  sprite(v?2:move?1:0,x-face*10,y-(move&&!v?Math.abs(Math.sin(20*t))*5:0),v?72:move?80:62,face)
  c.restore()
- rect(20,16,920,52,'#070e32e8')
- text(tr('生命 ','Life ')+'♥'.repeat(hp),30,50,pink,19)
- text(tr('水晶 ','Crystals ')+items.filter(o=>!o.box&&o.got).length+'/40',173,50,gold,19)
- text(tr('宝箱 ','Chests ')+items.filter(o=>o.box&&o.got).length+'/4',338,50,gold,19)
- text(tr('得分 ','Score ')+score,480,50,'white',19)
- text(tr('时间 ','Time ')+t.toFixed(1)+tr(' 秒',' s'),620,50,'white',19)
- text(tr('跳跃 ','Jumps ')+'●'.repeat(2-jumps)+'○'.repeat(jumps),790,50,cyan,19)
- rect(20,68,920*x/finish,4,cyan)
- if(x<370&&state==='play'){rect(60,170,375,45,'#0c1334ed');text(tr('空中再跳一次，跨过屋顶 →','Jump again in midair to cross →'),75,200,cyan,20)}
+ if(portrait){
+  rect(10,12,viewWidth-20,86,'#070e32e8')
+  rect(10,98,(viewWidth-20)*x/finish,4,cyan)
+ }
+ function label(str,col,row,desktopX,color){
+  if(portrait)text(str,24+col*(viewWidth-20)/3,46+row*36,color,18)
+  else text(str,desktopX,50,color,19)
+ }
+ if(!portrait)rect(20,16,920,52,'#070e32e8')
+ label(tr('生命 ','Life ')+'♥'.repeat(hp),0,0,30,pink)
+ label(tr('水晶 ','Crystals ')+items.filter(o=>!o.box&&o.got).length+'/40',1,0,173,gold)
+ label(tr('宝箱 ','Chests ')+items.filter(o=>o.box&&o.got).length+'/4',2,0,338,gold)
+ label(tr('得分 ','Score ')+score,0,1,480,'white')
+ label(tr('时间 ','Time ')+t.toFixed(1)+tr(' 秒',' s'),1,1,620,'white')
+ label(tr('跳跃 ','Jumps ')+'●'.repeat(2-jumps)+'○'.repeat(jumps),2,1,790,cyan)
+ if(!portrait)rect(20,68,920*x/finish,4,cyan)
+ if(x<370&&state==='play'&&(!portrait||offset>100)){rect(60,170,375,45,'#0c1334ed');text(tr('空中再跳一次，跨过屋顶 →','Jump again in midair to cross →'),75,200,cyan,20)}
 }
 let last=0
 function loop(now){
