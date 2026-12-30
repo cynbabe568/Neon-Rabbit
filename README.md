@@ -1,11 +1,26 @@
-# Neon Rabbit · 霓虹车城 v0.1
+# 霓虹兔 / Neon Rabbit · 霓虹车城 / Neon Car City
 
-下载并解压整个目录，用现代浏览器直接打开 index.html 即可离线游玩。无需安装依赖或构建。也可以在项目目录运行 python3 -m http.server 3000 并访问 http://localhost:3000 。
+## 中文
 
-向右穿越 11 座屋顶，在终点光门落地。空中可再跳一次，宽沟建议在第一次跳跃接近最高处时再跳。落到新屋顶自动记录安全点。踩中巡逻轮或蜂翼机会反弹，侧撞扣一颗心并短暂无敌。掉坑扣心并复位。三颗心用尽后可重来。
+解压全部文件，用浏览器打开 index.html。点击顶部按钮可随时切换语言。
 
-- 方向键左右或 A / D 移动。空格、W 或 ↑ 跳跃。P 或 Esc 暂停，R 重开。
-- 手机按住方向并点跳跃，松开后再点可二段跳。推荐横屏。顶部可静音、暂停或重开。
-- 靠近自动拾取水晶（10 分）和宝箱（100 分）。踩怪 50 分，通关每颗剩余爱心 100 分。最高通关分保存在允许本地存储的浏览器中。
+**第一关只有一颗心。撞到怪物或掉进坑里立即失败，重开从起点出发。** 从上方踩中怪物可安全弹起。向右穿越 11 座屋顶，在终点光门落地。
 
-素材与脚本均在本地。运行回归测试需要 Python Playwright 和 Chromium，执行 python3 test.py。
+- 左右方向键或 A / D 移动。空格、W 或 ↑ 跳跃，空中再按一次可二段跳。P 或 Esc 暂停，R 重开。
+- 手机横屏按住方向键，点按跳跃，松开再点可二段跳。
+- 水晶 10 分，宝箱 100 分，踩怪 50 分，通关固定加 100 分。浏览器本地保存最高通关分和语言。
+
+## English
+
+Extract all files and open index.html in your browser. Switch languages anytime using the top bar.
+
+**Level 1 gives you one heart. Hitting a bot or falling into a pit ends the run immediately.** Restart from the beginning. Stomp bots from above to bounce safely. Cross 11 rooftops and land at the finish gate.
+
+- Move with ← / → or A / D. Press Space, W or ↑ to jump and press again in midair to double jump. P or Esc pauses. R restarts.
+- On mobile, use landscape mode. Hold a direction and tap Jump twice for a double jump.
+- Earn 10 points per crystal, 100 per chest, 50 per stomp and a fixed 100 for finishing. Your browser stores your best finish and language locally.
+
+## 本地运行与测试 / Local server and tests
+
+- 可选本地服务 / Optional server — `python3 -m http.server 3000` → http://localhost:3000
+- 回归测试 / Regression tests — Python Playwright + Chromium, `python3 test.py`

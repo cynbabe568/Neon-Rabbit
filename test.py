@@ -61,15 +61,34 @@ with sync_playwright() as pw:
   tap('#go');right();run(36);assert E('x>200&&score>0')
   jump();run(14);jump();run(4);assert E('jumps===2')
   run(75);print(w,E('[x,y,hp,score]'))
-  assert E('hp<3')
+  assert E("state==='lost' && cause==='bot' && hp===0")
+  assert p.inner_text('h1')==('Hit a Bot' if mobile else '撞到怪物')
   if not mobile:p.keyboard.up("ArrowRight")
   else:session.send("Input.dispatchTouchEvent",dict(type="touchEnd",touchPoints=[]))
-  tap('#restart');assert E('hp===3&&score===0')
+  tap('#restart');assert E('hp===1&&score===0')
+  assert E('''()=>{const labels=[],original=c.fillText
+   c.fillText=s=>labels.push(s);draw();c.fillText=original
+   return labels.join('').split('♥').length===2}''')
+  right();run(110)
+  assert E("state==='lost' && cause==='pit' && hp===0 && y>540")
+  assert p.inner_text('h1')==('Fell into a Pit' if mobile else '掉进坑里')
+  if mobile:session.send('Input.dispatchTouchEvent',dict(type='touchEnd',touchPoints=[]))
+  else:p.keyboard.up('ArrowRight')
+  tap('#go')
+  for fly in [True,False]:
+   assert E('''fly=>{
+    const m=enemies.find(o=>o.fly===fly)
+    x=m.x-12;y=m.y-43;v=200
+    step(.008)
+    return m.dead && v<0 && score===50 && hp===1 && state==='play'
+   }''',fly)
+   tap('#restart')
   right()
   # Drive a continuous run with jumps timed from the edge of each roof.
   print(E("""()=>{
    let prev=-1,second=0,route=[]
    for(let i=0;i<1500&&state==='play';i++){
+    const save=pads.findLastIndex(([a])=>x>=a-9)
     let [a,b,w]=pads[save]
     if(!v&&[1,3,6,9].includes(save)&&x-a>125&&x-a<160)jump()
     if(save!==prev&&save<10&&x>=a+w-35&&y===b){
@@ -77,13 +96,13 @@ with sync_playwright() as pw:
     }
     if(i===second&&second)jump()
     let before=[x,y,hp,save,v]
-    if(i%12===0)draw();for(let k=0;k<2;k++)step(.008)
+    if(i%12===0)draw();for(let k=0;k<2&&state==='play';k++)step(.008)
     if(hp!==before[2])route.push(before)
    }
    return [state,x,y,hp,score,route,items.filter(o=>o.box&&o.got).length]
   }"""))
   assert not errors,errors
-  assert E("state==='win'&&best>0&&items.filter(o=>o.box&&o.got).length===4")
+  assert E("state==='win'&&hp===1&&best===score&&score===100+items.reduce((n,o)=>n+(o.got?(o.box?100:10):0),0)+50*enemies.filter(m=>m.dead).length&&items.filter(o=>o.box&&o.got).length===4")
   if mobile:session.send("Input.dispatchTouchEvent",dict(type="touchEnd",touchPoints=[]))
   tap('#go');assert E("state==='play'&&x===70")
   p.close()
