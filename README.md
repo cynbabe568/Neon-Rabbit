@@ -18,7 +18,7 @@ The game starts in Chinese. Select **English** in the top bar to switch language
 | Pause or resume | P or Esc | Tap Pause or Resume |
 | Restart | R | Tap Restart |
 
-On a phone, play upright or sideways. Hold a direction while tapping Jump. For wide gaps, take off near the edge and jump again near the top of your first jump.
+On a phone, play upright or sideways. Regular browsers follow device orientation. Instagram and other detected in-app browsers start in landscape even when the window is locked upright. Turn the phone counterclockwise to play, or tap **Portrait** or **Landscape** to switch views without restarting. A device rotation or reload restores automatic selection. Hold a direction while tapping Jump. For wide gaps, take off near the edge and jump again near the top of your first jump.
 
 ## Scoring
 
