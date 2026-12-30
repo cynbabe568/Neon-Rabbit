@@ -63,7 +63,18 @@ with sync_playwright() as pw:
   print(w,boxes)
   if w<h:
    assert boxes['main']==dict(x=0,y=0,width=w,height=h)
-   assert boxes['canvas']['width']>=280 and boxes['canvas']['height']>=500
+   canvas=boxes['canvas']
+   assert canvas['height']>=660 and abs(canvas['width']-w)<1
+   assert abs(canvas['height']-canvas['width']*16/9)<1
+   assert abs(canvas['y']*2+canvas['height']-h)<1
+   for sel in ['#left','#right','#jump']:
+    button=boxes[sel]
+    assert button['x']<16 and button['y']>=canvas['y']
+    assert button['y']+button['height']<=canvas['y']+canvas['height']
+   assert center('#left')[1]<center('#right')[1]<h/2<center('#jump')[1]
+   assert E("lang==='en'")
+   tap('#zh');assert E("lang==='zh'")
+   tap('#en');assert E("lang==='en'")
    assert not p.locator('.rotate-hint').is_visible()
    for sel,box in boxes.items():
     assert 0<=box['x']<=w-box['width'] and 0<=box['y']<=h-box['height']
@@ -82,7 +93,7 @@ with sync_playwright() as pw:
    tap('#jump');run(6)
    print('jump',start,E('y'))
    assert E('jumps===1') and E('y')<start
-   tap('#restart');run(1)
+   tap('#restart');assert E('x===70 && jumps===0');run(1)
   tap('#sound');tap('#pause');assert E("state==='pause'")
   tap('#go');right();run(36);assert E('x>200&&score>0')
   jump();run(14);jump();run(4);assert E('jumps===2')

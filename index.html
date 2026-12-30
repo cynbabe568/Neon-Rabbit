@@ -52,24 +52,30 @@ footer{font-size:clamp(11px,1.45vw,14px)}
   width:100dvh;height:100dvw;transform-origin:top left;
   transform:translateX(100vw) rotate(90deg);
   transform:translateX(100dvw) rotate(90deg);
-  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  display:grid;place-content:center;grid-template-columns:min(100%,calc(100vw * 16/9));
+  grid-template-columns:min(100%,calc(100dvw * 16/9));
  }
- header,nav{width:100%;flex:none;padding-inline:max(6px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-bottom))}
- header{height:44px;flex-wrap:nowrap}
- header b{width:auto;font-size:13px}
- section{width:min(100%,calc((100vw - 104px)*16/9));flex:none}
- nav{height:60px}
+ /* Share the canvas grid cell so controls never reduce its available height. */
+ section,header,nav{grid-area:1/1}
+ section{border-radius:0}
+ header,nav{z-index:1;pointer-events:none;padding-inline:8px}
+ header button,nav button{pointer-events:auto}
+ header{align-self:start;justify-content:flex-end;flex-wrap:nowrap;margin-top:7%;height:40px;font-size:12px}
+ header b{display:none}
+ header button,#langs button{min-width:40px;height:40px;padding:4px 6px;background-color:#101936bf}
+ nav{align-self:end;height:clamp(54px,16vw,72px);gap:10px;padding-bottom:8px}
+ nav button{width:min(19%,84px);background:#17214aa6;border-color:#ffffff80}
+ #jump{width:min(30%,118px);background:#952872aa}
+ nav button:active,#jump:active{background:#474392}
  article{font-size:clamp(11px,3.4vw,16px)}
  h1{font-size:min(10vw,7vh)}
  .rotate-hint{
-  display:block;position:fixed;top:12%;left:50%;transform:translate(-50%,-50%);
+  display:block;position:fixed;top:6%;left:50%;transform:translate(-50%,-50%);
   padding:10px 16px;border-radius:12px;background:#080c27ed;color:#75fff9;
   white-space:nowrap;text-align:center;pointer-events:none;
-  animation:fade-hint .3s 3s forwards
  }
  body:has(article[hidden]) .rotate-hint{display:none}
 }
-@keyframes fade-hint{to{opacity:0;visibility:hidden}}
 </style>
 <main><header><b>霓虹兔</b><div id="langs"><button id="zh">中文</button><button id="en">English</button></div><button id="sound">声音 开</button><button id="restart">重开</button><button id="pause">暂停</button></header>
 <section><canvas width="960" height="540"></canvas>
