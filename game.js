@@ -29,6 +29,7 @@ function translate(){
  $('#sound').textContent=mute?tr('声音关','Sound off'):tr('声音开','Sound on')
  $('#restart').textContent=tr('重开','Restart')
  $('#pause').textContent=state==='pause'?tr('继续','Resume'):tr('暂停','Pause')
+ updateOrientationLabel()
  $('#jump').textContent=tr('跳跃 ×2','Jump ×2')
  const rule=tr('第一关只有一颗心，撞到怪物或掉进坑里立即失败。','Level 1 gives you one heart. Hit a bot or fall into a pit and it’s game over.')
  $('footer').textContent=rule+'\n'+tr('← → 或 A D 移动　·　空格 / W / ↑ 跳跃，再按二段跳　·　P 暂停　·　R 重开',
@@ -113,49 +114,80 @@ for(const type of ['gesturestart','gesturechange','gestureend']){
  document.addEventListener(type,e=>e.preventDefault(),{passive:false})
 }
 
-// Snapshot the small viewport once per width. Browser chrome changes height alone.
-const mobile=matchMedia('(pointer:coarse),(max-width:760px)')
+// A rotation can report the new width before the new height. Never lock
+// that intermediate measurement. Once settled, ignore toolbar height changes.
+const mobile=matchMedia('(pointer:coarse),(any-pointer:coarse),(max-width:760px)')
+const inApp=/Instagram|FBAN|FBAV|FB_IAB|MessengerForiOS|Line\/|MicroMessenger|TikTok/i.test(navigator.userAgent)
 const mobileSizes=new Map()
-let layoutWidth,portrait=false,viewWidth=960,viewHeight=540
-function layout(){
- const width=innerWidth
- if(width===layoutWidth)return
+let layoutWidth,layoutKey,lastHeight,pendingHeight,manualPortrait
+let portrait=false,viewWidth=960,viewHeight=540
+function updateOrientationLabel(){
+ $('#orientation').textContent=portrait?tr('横屏','Landscape'):tr('竖屏','Portrait')
+}
+function layout(force=false){
+ const width=innerWidth,height=innerHeight
+ const upright=mobile.matches && width<height
+ const key=width+':'+(mobile.matches?(upright?'portrait':'landscape'):'desktop')
+ const widthFirst=width!==layoutWidth && height===lastHeight
+ lastHeight=height
+ if(!force && key===layoutKey && (pendingHeight==null || height===pendingHeight))return
+ if(key!==layoutKey)manualPortrait=undefined
  layoutWidth=width
- shell.style.height=''
- shell.style.paddingBlock=''
- shell.style.removeProperty('--height')
- portrait=mobile.matches && width<innerHeight
+ layoutKey=key
+ pendingHeight=null
+ portrait=mobile.matches && (manualPortrait ?? (upright && !inApp))
  shell.classList.toggle('upright',portrait)
+ shell.classList.toggle('clockwise',upright && !portrait)
+ shell.classList.toggle('counterclockwise',!upright && portrait)
+ shell.style.width=shell.style.height=shell.style.paddingBlock=''
  if(mobile.matches){
-  if(!mobileSizes.has(width)){
-   const style=getComputedStyle(shell)
-   mobileSizes.set(width,{height:style.height,padding:style.paddingTop+' '+style.paddingBottom})
+  let span=mobileSizes.get(key)
+  if(!span){
+   const small=parseFloat(getComputedStyle(shell).height)
+   span=Math.min(height,small)
+   if(widthFirst || width===height || small>height+1)pendingHeight=height
+   else mobileSizes.set(key,span)
   }
-  const size=mobileSizes.get(width)
-  shell.style.height=size.height
-  shell.style.paddingBlock=size.padding
-  shell.style.setProperty('--height',shell.style.height)
+  const rotated=upright!==portrait
+  shell.style.width=(rotated?span:width)+'px'
+  shell.style.height=(rotated?width:span)+'px'
+  shell.style.setProperty('--span',span+'px')
+  const style=getComputedStyle(shell)
+  shell.style.paddingBlock=style.paddingTop+' '+style.paddingBottom
  }
- const area=$('section').getBoundingClientRect()
- // Keep at least 540 world units vertically and a full double jump ahead.
- viewWidth=portrait?Math.max(500,Math.round(540*area.width/area.height)):960
- viewHeight=portrait?Math.round(viewWidth*area.height/area.width):540
+ updateOrientationLabel()
+ // Measure before the CSS transform. Expand wide cameras at constant world scale.
+ const area=$('section')
+ const ratio=area.clientWidth/area.clientHeight
+ viewWidth=mobile.matches?Math.max(portrait?500:960,Math.round(540*ratio)):960
+ viewHeight=mobile.matches?Math.max(540,Math.round(viewWidth/ratio)):540
+ shell.style.setProperty('--hud',Math.ceil(70*area.clientHeight/viewHeight)+'px')
  c.canvas.width=viewWidth
  c.canvas.height=viewHeight
  if(ready)draw()
 }
-// Move only the pad when browser chrome covers the bottom of the fixed shell.
 function positionPad(){
  const viewport=window.visualViewport
  const bottom=viewport?viewport.offsetTop+viewport.height:innerHeight
  const lift=mobile.matches?Math.max(0,shell.getBoundingClientRect().bottom-bottom):0
- $('nav').style.transform=lift?'translateY(-'+lift+'px)':''
+ const rotated=shell.classList.contains('clockwise') || shell.classList.contains('counterclockwise')
+ shell.style.setProperty('--covered',lift+'px')
+ $('nav').style.transform=lift && !rotated?'translateY(-'+lift+'px)':''
 }
-layout()
-positionPad()
-addEventListener('resize',layout)
-addEventListener('resize',positionPad)
-window.visualViewport?.addEventListener('resize',positionPad)
+$('#orientation').onclick=()=>{
+ manualPortrait=!portrait
+ layout(true)
+ positionPad()
+}
+function syncViewport(){
+ layout()
+ positionPad()
+}
+syncViewport()
+addEventListener('resize',syncViewport)
+addEventListener('orientationchange',syncViewport)
+mobile.addEventListener('change',syncViewport)
+window.visualViewport?.addEventListener('resize',syncViewport)
 window.visualViewport?.addEventListener('scroll',positionPad)
 
 for(const id of ['left','right','jump']){
@@ -207,12 +239,12 @@ function sprite(i,x,y,w,dir=1){
 }
 function draw(){
  const cam=Math.max(portrait?-32:0,Math.min(6240-viewWidth,x-(portrait?105:270)))
- const offset=portrait?(viewHeight-540)*.63:0
- c.drawImage(city,-Math.max(0,cam)*.068,0,1320*viewHeight/540,viewHeight)
+ const offset=(viewHeight-540)*.63
+ c.drawImage(city,-Math.max(0,cam)*.068,0,Math.max(1320*viewHeight/540,viewWidth+360),viewHeight)
  rect(0,0,viewWidth,viewHeight,'#0b064a44')
  c.save();c.translate(-cam,offset)
  for(const [a,b,w] of pads){
-  if(a+w<cam||a>cam+960)continue
+  if(a+w<cam||a>cam+viewWidth)continue
   rect(a+18,b, w-36,300,'#0b1027')
   for(let u=a+26;u<a+w-48;u+=55){
    rect(u,b+43,42,180,'#212346')
@@ -229,7 +261,7 @@ function draw(){
  rect(finish-40,270,80,140,'#46ffff66');rect(finish-43,270,6,140,cyan);rect(finish+37,270,6,140,cyan)
  text(tr('终点','Finish'),finish-40,260);c.shadowBlur=0
  for(const o of items){
-  if(o.got||o.x<cam-40||o.x>cam+1000)continue
+  if(o.got||o.x<cam-40||o.x>cam+viewWidth+40)continue
   if(o.box){sprite(5,o.x,o.y+20,65);continue}
   c.save();c.translate(o.x,o.y+4*Math.sin(4*t+o.x));c.rotate(.26)
   c.shadowBlur=14;c.shadowColor='#ff9500'
@@ -250,16 +282,16 @@ function draw(){
  }
  function label(str,col,row,desktopX,color){
   if(portrait)text(str,24+col*(viewWidth-20)/3,46+row*36,color,18)
-  else text(str,desktopX,50,color,19)
+  else text(str,desktopX+(viewWidth-960)/2,50,color,19)
  }
- if(!portrait)rect(20,16,920,52,'#070e32e8')
+ if(!portrait)rect(20+(viewWidth-960)/2,16,920,52,'#070e32e8')
  label(tr('生命 ','Life ')+'♥'.repeat(hp),0,0,30,pink)
  label(tr('水晶 ','Crystals ')+items.filter(o=>!o.box&&o.got).length+'/40',1,0,173,gold)
  label(tr('宝箱 ','Chests ')+items.filter(o=>o.box&&o.got).length+'/4',2,0,338,gold)
  label(tr('得分 ','Score ')+score,0,1,480,'white')
  label(tr('时间 ','Time ')+t.toFixed(1)+tr(' 秒',' s'),1,1,620,'white')
  label(tr('跳跃 ','Jumps ')+'●'.repeat(2-jumps)+'○'.repeat(jumps),2,1,790,cyan)
- if(!portrait)rect(20,68,920*x/finish,4,cyan)
+ if(!portrait)rect(20+(viewWidth-960)/2,68,920*x/finish,4,cyan)
  if(x<370&&state==='play'&&(!portrait||offset>100)){rect(60,170,375,45,'#0c1334ed');text(tr('空中再跳一次，跨过屋顶 →','Jump again in midair to cross →'),75,200,cyan,20)}
 }
 let last=0

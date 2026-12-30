@@ -19,8 +19,8 @@ h1{font:italic 1000 min(8vw,12vh) Arial;margin:.12em;color:white;text-shadow:3px
 small{letter-spacing:.26em;color:#75fff9}
 #go{background:#57fff1;color:#081034;padding:.65em 2.3em;border:0;box-shadow:0 4px #078ba2;margin-top:1em}
 footer{justify-content:center;height:48px;font-size:14px;color:#bbbee6}
-nav{display:none}
-@media(pointer:coarse),(max-width:760px){
+nav,#orientation{display:none}
+@media(pointer:coarse),(any-pointer:coarse),(max-width:760px){
 main{width:min(100%,calc((100dvh - 112px)*1.77778))}
 footer{display:none}header{height:44px;gap:5px;padding:0 4px}
 button{padding:7px 9px}nav{display:flex;height:68px;padding:4px}
@@ -43,18 +43,27 @@ footer{font-size:clamp(11px,1.45vw,14px)}
  header b{width:100%;text-align:center;font-size:16px}
 }
 @media(max-height:360px){header{font-size:10px;flex-wrap:nowrap;height:44px}header b{width:auto;font-size:11px}}
-@media(pointer:coarse),(max-width:760px){
+@media(pointer:coarse),(any-pointer:coarse),(max-width:760px){
  html,body{overflow:hidden;overscroll-behavior:none}
  main{
   position:fixed;top:0;left:0;width:100%;height:100vh;height:100svh;
   -webkit-touch-callout:none;display:grid;place-content:center;
-  grid-template-columns:min(100%,calc(var(--height,100vh)*16/9));
+  grid-template:100% / 100%;transform-origin:0 0;
  }
  section,header,nav{grid-area:1/1}
- section{border-radius:0}
+ section{border-radius:0;min-width:0;min-height:0}
+ canvas{height:100%}
+ #orientation{display:block;color:#75fff9}
+ main.clockwise{transform:translateX(100vw) rotate(90deg)}
+ main.counterclockwise{transform:translateY(var(--span)) rotate(-90deg)}
+ main.clockwise :is(header,nav){padding-inline:max(10px,env(safe-area-inset-top)) calc(10px + var(--covered,0px) + env(safe-area-inset-bottom))}
+ main.counterclockwise :is(header,nav){padding-left:calc(10px + var(--covered,0px))}
+ main:not(.upright,.clockwise) :is(header,nav){padding-inline:max(12px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-right))}
+ main:not(.upright) article{font-size:clamp(11px,1.6vw,15px)}
+ main:not(.upright) h1{font-size:min(8vw,11vh)}
  header,nav{z-index:1;pointer-events:none;padding-inline:8px}
  header button,nav button{pointer-events:auto}
- header{align-self:start;justify-content:flex-end;flex-wrap:nowrap;margin-top:7%;height:40px;font-size:12px}
+ header{align-self:start;justify-content:flex-end;flex-wrap:nowrap;margin-top:var(--hud);height:40px;font-size:12px}
  header b{display:none}
  header button,#langs button{min-width:40px;height:40px;padding:4px 6px;background-color:#101936bf}
  nav{align-self:end;height:62px;gap:10px;padding-bottom:8px}
@@ -66,17 +75,16 @@ footer{font-size:clamp(11px,1.45vw,14px)}
   padding-block:env(safe-area-inset-top) env(safe-area-inset-bottom);
  }
  .upright :is(header,section,nav){grid-area:auto}
- .upright header{height:54px;margin:0;justify-content:center;gap:4px}
- .upright section{min-height:0}
- .upright canvas{height:100%}
+ .upright header{height:54px;margin:0;justify-content:center;gap:2px;padding-inline:2px}
+ .upright header button,.upright #langs button{min-width:32px;padding-inline:4px;font-size:clamp(10px,3vw,12px)}
  .upright nav{height:108px;padding:10px 12px 16px}
  .upright nav button{border-radius:18px;background:#253061;width:23%}
  .upright #jump{background:#952872}
  .upright article{font-size:15px}
- .upright h1{font-size:10vw}
+ .upright h1{font-size:10vmin}
 }
 </style>
-<main><header><b>霓虹兔</b><div id="langs"><button id="zh">中文</button><button id="en">English</button></div><button id="sound">声音 开</button><button id="restart">重开</button><button id="pause">暂停</button></header>
+<main><header><b>霓虹兔</b><div id="langs"><button id="zh">中文</button><button id="en">English</button></div><button id="orientation">横屏</button><button id="sound">声音 开</button><button id="restart">重开</button><button id="pause">暂停</button></header>
 <section><canvas width="960" height="540"></canvas>
 <article><small>01　/　霓虹车城</small><h1>霓虹兔</h1><div id="info">第一关只有一颗心，撞到怪物或掉进坑里立即失败。</div><button id="go">开始游戏　▶</button></article></section>
 <footer>第一关只有一颗心，撞到怪物或掉进坑里立即失败。

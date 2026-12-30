@@ -6,11 +6,18 @@ from playwright.sync_api import sync_playwright
 
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
- for mobile,w,h in [(False,1280,800),(True,844,390),(True,390,844)]:
-  p=b.new_page(viewport=dict(width=w,height=h),has_touch=mobile,is_mobile=mobile)
+ instagram='Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Instagram 335.0'
+ for mobile,w,h,app in [(False,1280,800,False),(True,844,390,False),(True,390,844,False),(True,390,844,True)]:
+  print('viewport',w,h,'Instagram' if app else 'normal')
+  p=b.new_page(viewport=dict(width=w,height=h),has_touch=mobile,is_mobile=mobile,user_agent=instagram if app else None)
   errors=[]
   p.on('pageerror',lambda err:errors.append(str(err)))
   p.add_init_script('window.requestAnimationFrame=f=>window.frame=f')
+  p.add_init_script('''for(const type of ['touchstart','touchend']){
+   document.addEventListener(type,e=>{
+    if(e.isTrusted && window.touches)touches.push([type,e.target.id,e.defaultPrevented])
+   })
+  }''')
   p.goto(f'http://127.0.0.1:{server.server_port}/')
   E=p.evaluate
   p.wait_for_function('!!window.frame',polling=50)
@@ -19,8 +26,13 @@ with sync_playwright() as pw:
   def center(id):
    box=p.locator(id).bounding_box();return box['x']+box['width']/2,box['y']+box['height']/2
   def tap(id):
-   if mobile:p.touchscreen.tap(*center(id))
-   else:p.locator(id).dispatch_event('click')
+   point=center(id)
+   if mobile:
+    assert E('([x,y])=>document.elementFromPoint(x,y)?.id',point)==id[1:],id
+    E('window.touches=[]')
+    p.touchscreen.tap(*point)
+    assert E('touches')==[[kind,id[1:],id in ('#left','#right','#jump')] for kind in ['touchstart','touchend']],id
+   else:p.mouse.click(*point)
   def jump():
    if mobile:
     points=[dict(x=x,y=y,id=i) for i,(x,y) in enumerate([center('#right'),center('#jump')])]
@@ -35,6 +47,35 @@ with sync_playwright() as pw:
    else:p.keyboard.down('ArrowRight')
   session=p.context.new_cdp_session(p)
   assert E("lang==='zh' && document.title==='霓虹兔 · 霓虹车城'")
+  if mobile:
+   p.wait_for_function('ready',polling=25)
+   run(1)
+   print('start',w,center('#go'),E("""()=>['main','section','canvas','article','#go','header','nav','footer'].map(sel=>{
+    const s=getComputedStyle(document.querySelector(sel))
+    return [sel,s.display,s.pointerEvents,s.zIndex]
+   })"""))
+   if w>h:p.screenshot(path='../landscape-start.png')
+   if app:p.screenshot(path='../instagram-start.png')
+   assert p.inner_text('#orientation')==('横屏' if E('portrait') else '竖屏')
+   tap('#go');run(2)
+   assert E("state==='play' && t>0")
+   p.reload()
+   p.wait_for_function('ready',polling=25)
+   # Deliver width and height separately before Start, as during a staged rotation.
+   for width,height in [(h,w),(w,h)]:
+    p.set_viewport_size(dict(width=width,height=width))
+    p.wait_for_function('w=>layoutWidth===w',arg=width,polling=25)
+    p.set_viewport_size(dict(width=width,height=height))
+    p.wait_for_function('h=>shell.getBoundingClientRect().height===h',arg=height,polling=25,timeout=2000)
+    assert E('portrait')==(width<height and not app)
+    assert E('([x,y])=>document.elementFromPoint(x,y)?.id',center('#go'))=='go'
+   tap('#orientation')
+   assert E("state==='title'")
+   tap('#orientation')
+   tap('#go');run(2)
+   assert E("state==='play' && t>0")
+   p.reload()
+   p.wait_for_function('ready',polling=25)
   tap('#en')
   assert E("document.title==='Neon Rabbit · Neon Car City' && document.querySelector('h1').textContent==='Neon Rabbit'")
   E("localStorage.neonRabbitBest='invalid'")
@@ -56,19 +97,21 @@ with sync_playwright() as pw:
     p.keyboard.press('Space')
     assert E('[state,mute]')==before
    tap('#restart')
-  p.screenshot(path='../play%d.png'%w)
+  p.screenshot(path='../instagram.png' if app else '../play%d.png'%w)
   boxes={sel:p.locator(sel).bounding_box() for sel in
-         ['main','canvas','#left','#right','#jump','#pause','#restart','#zh','#en','#sound']}
+         ['main','canvas','#left','#right','#jump','#pause','#restart','#zh','#en','#sound','#orientation']}
   print(w,boxes)
   if mobile:
    assert boxes['main']==dict(x=0,y=0,width=w,height=h)
    canvas=boxes['canvas']
-   if w<h:
+   if w<h and not app:
     assert canvas['height']>=600 and canvas['width']==w
     assert boxes['#jump']['y']>=canvas['y']+canvas['height']
    else:
-    assert canvas['width']>=690 and abs(canvas['height']-h)<1
-   assert center('#left')[0]<center('#right')[0]<w/2<center('#jump')[0]
+    assert canvas==boxes['main']
+    assert E('viewWidth>1160 && viewHeight===540 && Math.abs(viewWidth/viewHeight-844/390)<.001')
+   axis=1 if app else 0
+   assert center('#left')[axis]<center('#right')[axis]<(h if app else w)/2<center('#jump')[axis]
    assert E("lang==='en'")
    tap('#zh');assert E("lang==='zh'")
    tap('#en');assert E("lang==='en'")
@@ -148,20 +191,51 @@ with sync_playwright() as pw:
    print('landing',E('[state,x,y,score,t]'))
    assert E("state==='play' && x>555 && y===380 && score>0")
    snapshot="JSON.stringify([state,x,y,v,jumps,hp,score,t,items,enemies])"
-   saved=E(snapshot)
-   for width,height in [(h,w),(w,h)]:
+   def toggle_view():
+    prior=E('portrait')
+    saved=E(snapshot)
+    tap('#orientation')
+    assert E('portrait')!=prior and E(snapshot)==saved
+    assert E('visualViewport.scale===1 && state==="play"')
+    assert p.inner_text('#orientation')==('Portrait' if prior else 'Landscape')
+    if prior:assert E('measure()')[4:8]==[0,0,w,h]
+    else:assert E('viewWidth===500 && viewHeight>800')
+    old=E('t');run(2);assert E('t')>old
+   toggle_view()
+   toggle_view()
+   assert E('measure()')==baseline
+   for width,height in [(h,w),(w,h)]*2:
+    saved=E(snapshot)
     p.set_viewport_size(dict(width=width,height=height))
     p.wait_for_function('w=>layoutWidth===w',arg=width,polling=25)
     assert E(snapshot)==saved
     size=E('measure()');print('switch',size)
     assert size[:4]==[0,0,width,height] and size[-3:]==[1,0,0]
-    assert (size[6]>=690 and size[7]>389) if width>height else (size[6]==390 and size[7]>=600)
+    if width>height or app:assert size[4:8]==[0,0,width,height]
+    else:assert size[6]==390 and size[7]>=600
+    old=E('t');run(2);assert E('t')>old
+    for sel,direction in [('#left',-1),('#right',1)]:
+     assert E('([x,y])=>document.elementFromPoint(x,y)?.id',center(sel))==sel[1:]
+     start=E('x')
+     touch('touchStart',[finger(sel,0)]);run(3);touch('touchEnd',[])
+     assert (E('x')-start)*direction>0
+    tap('#jump');run(3);assert E('jumps===1 && v<0')
+    tap('#pause');assert E("state==='pause'")
+    tap('#go');assert E("state==='play'")
+    tap('#zh');assert E("lang==='zh'")
+    tap('#en');assert E("lang==='en'")
+    sound=E('mute')
+    tap('#sound');assert E('mute')!=sound
+    tap('#sound');assert E('mute')==sound
+    tap('#restart');assert E("state==='play' && x===70 && t===0")
+    touch('touchStart',[finger('#right',0)]);run(36);touch('touchEnd',[])
+    assert E('score>0 && t>0')
+    assert E('measure()')==size
    assert E('measure()')==baseline
-   old=E('t');run(2);assert E('t')>old
    tap('#restart');run(1)
    reduced=h-96
    p.set_viewport_size(dict(width=w,height=reduced))
-   p.wait_for_function("h=>document.querySelector('nav').getBoundingClientRect().bottom<=h",arg=reduced,polling=25)
+   p.wait_for_function("h=>document.querySelector('#jump').getBoundingClientRect().bottom<=h",arg=reduced,polling=25)
    for sel in ['#left','#right','#jump']:
     box=p.locator(sel).bounding_box()
     print('reduced',w,reduced,sel,box)
@@ -175,7 +249,7 @@ with sync_playwright() as pw:
      assert E('x')<start if sel=='#left' else E('x')>start
     assert E('measure()')==baseline
    p.set_viewport_size(dict(width=w,height=h))
-   p.wait_for_function("h=>document.querySelector('nav').getBoundingClientRect().bottom>h-2",arg=h,polling=25)
+   p.wait_for_function("h=>document.querySelector('#jump').getBoundingClientRect().bottom>h-24",arg=h,polling=25)
    tap('#restart');run(1)
   def check_record(value):
    assert E('Number(localStorage.neonRabbitBest)')==value
@@ -257,7 +331,7 @@ with sync_playwright() as pw:
   p.route('**/'+asset,lambda route:route.fulfill(body='invalid',content_type='image/png'))
   p.goto(f'http://127.0.0.1:{server.server_port}/')
   p.get_by_text('素材加载失败，请刷新').wait_for(timeout=3000)
-  p.click('#en')
+  p.get_by_role('button',name='English').click()
   assert 'failed to load' in p.inner_text('#info')
   p.close()
  print('Asset failure checks passed')
